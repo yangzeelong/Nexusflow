@@ -588,7 +588,8 @@ on the same shape, so the choice can be made on purpose.
 ### GPU pipelines
 
 The tables above measure the executor with no GPU work; they are not a claim
-that NexusFlow is CPU-only. `extensions/aifootball` is a real GPU pipeline on the
+that NexusFlow is CPU-only. The archived `aifootball` extension (remote branch
+`archive/aifootball`) is a real GPU pipeline on the
 same framework — TensorRT stages wired as ordinary NexusFlow modules — and the
 executor does not change for GPU stages. That application is not a benchmark:
 its numbers describe one sport, one clip, one ROI. The GPU comparison therefore

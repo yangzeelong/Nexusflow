@@ -70,7 +70,7 @@ cmake --build build --config Release --target pipeline_benchmark --parallel 16
 
 ### 2. 未合并的远程分支需要处置
 
-`aifootball`、`codex/architecture-roadmap-milestones`、`dev`、`fix/core-hardening`、`refactor/docs-and-format`
+`archive/aifootball`（已归档，保留给后续 GPU 集成）、`codex/architecture-roadmap-milestones`、`dev`、`fix/core-hardening`、`refactor/docs-and-format`
 
 - [ ] 确认各自是否还有用；无用的删除，有用的合并或重建
 

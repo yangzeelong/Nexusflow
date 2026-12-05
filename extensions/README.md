@@ -5,16 +5,15 @@ NexusFlow 的可选功能放在 `extensions/<name>/` 下。框架本体不依赖
 进来，核心目录里没有一行扩展专属代码。
 
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNEXUSFLOW_EXTENSIONS=aifootball
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNEXUSFLOW_EXTENSIONS=myext
 cmake --build build --parallel 16
 ```
 
-多个扩展用分号分隔：`-DNEXUSFLOW_EXTENSIONS="aifootball;other"`。名字写错时
+多个扩展用分号分隔：`-DNEXUSFLOW_EXTENSIONS="myext;other"`。名字写错时
 配置阶段直接 `FATAL_ERROR`，不会静默跳过。
 
-| 扩展 | 说明 | 额外依赖 |
-| --- | --- | --- |
-| [`aifootball`](aifootball/README.md) | AI-Football 算法 SDK（RF-DETR 检测 + ByteTracker + HRNet 姿态 + 关键点平滑 + 足球跟踪）、离线 demo app、批量/回放工具，以及触球判定与评估的 Python 工具链。 | CUDA、TensorRT、FFmpeg |
+本仓库目前不内置具体扩展；扩展可以作为独立项目放在 `extensions/<name>/`
+下接入，也可以维护在自己的仓库中。
 
 ## 写一个新扩展
 
@@ -46,15 +45,12 @@ cmake --build build --parallel 16
 ```
 extensions/
   README.md          # 本文件
-  aifootball/        # AI-Football 扩展
+  <name>/            # 具体扩展（默认不随仓库提供）
     CMakeLists.txt
     README.md
     AGENTS.md
-    include/aifootball/
+    include/<name>/
     src/
-    app/             # 离线 demo（FFmpeg 解码 + JSONL + 渲染）
     tools/
-    benchmarks/
-    touch_eval/      # 触球判定/评估（Python）
     docs/
 ```

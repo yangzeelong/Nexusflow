@@ -1,8 +1,7 @@
 # AGENTS.md — NexusFlow 框架开发规则
 
 面向**在本仓库工作的 agent**。人类向总览见 `README.md`。本文件只写框架本体的
-规则；扩展专属规程在 `extensions/<name>/AGENTS.md`（AI-Football 见
-[`extensions/aifootball/AGENTS.md`](extensions/aifootball/AGENTS.md)）。
+规则；扩展专属规程在 `extensions/<name>/AGENTS.md`。
 
 容易变化的事实（示例清单、测试数量、构建选项默认值等）不在本文件维护；权威来源
 与变更检查清单见 [`HARNESS.md` §4](HARNESS.md)。
@@ -68,7 +67,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 16
 ```
 
-启用扩展：`cmake -S . -B build -DNEXUSFLOW_EXTENSIONS=aifootball`（详见
+启用扩展：`cmake -S . -B build -DNEXUSFLOW_EXTENSIONS=<name>`（详见
 `extensions/README.md`）。
 
 产物（Unix Makefiles）：库在 `build/src/libnexusflow.a`，测试在
@@ -132,7 +131,7 @@ cmake --build build --config Release --parallel 16
 
 ## 4. 扩展
 
-- 启用：`-DNEXUSFLOW_EXTENSIONS=aifootball`（分号分隔多个）；未知名字在配置阶段
+- 启用：`-DNEXUSFLOW_EXTENSIONS=<name>`（分号分隔多个）；未知名字在配置阶段
   `FATAL_ERROR`。
 - 框架侧只做 `add_subdirectory("extensions/${ext}" "extensions/${ext}")`；扩展
   自己声明第三方依赖、自己的目标与 install 规则。

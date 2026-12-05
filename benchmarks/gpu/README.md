@@ -1,8 +1,8 @@
 # GPU pipeline benchmark (plan)
 
 Status: plan only. Nothing here has been measured yet; this directory is the
-home for the GPU benchmark, separate from `extensions/aifootball` (which is a
-real application, not a benchmark).
+home for the GPU benchmark, separate from the archived `aifootball` extension
+(remote branch `archive/aifootball`), which is a real application, not a benchmark.
 
 Goal: compare the same GPU pipeline shapes on NexusFlow and DeepStream 7.1 —
 frames/s per GPU, CPU per frame, latency, and where each saturates.
@@ -49,8 +49,8 @@ bakes precision from the graph, so fp16 is applied to the ONNX first
     --minShapes=... --optShapes=... --maxShapes=...
 
 `--noTF32` keeps TF32 out, so the only reduced-precision kernels are the fp16
-ones — the pattern `extensions/aifootball/tools/model_conversion/build_tensorrt_engines.sh`
-already uses.
+ones — the pattern the archived `aifootball` extension already uses
+(`archive/aifootball`, `tools/model_conversion/build_tensorrt_engines.sh`).
 
 Tactic selection is not switchable at runtime and is not "off" by default: the
 builder always picks a kernel per layer. Level 3 is the TensorRT default (also

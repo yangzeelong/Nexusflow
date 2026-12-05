@@ -125,12 +125,9 @@ Optional functionality ships as extensions under `extensions/`. The framework
 core does not depend on any of them: an extension is built only when it is
 listed in `-DNEXUSFLOW_EXTENSIONS=<name>` (semicolon-separated for several).
 
-| Extension | Description | Requirements |
-| --- | --- | --- |
-| [`aifootball`](extensions/aifootball/README.md) | AI-Football algorithm SDK (`aifootball_sdk`), offline demo app, and the Python touch-evaluation toolchain. | CUDA, TensorRT, FFmpeg |
-
-See [`extensions/README.md`](extensions/README.md) for the extension layout and
-how to add a new one.
+This repository does not currently ship a concrete extension. See
+[`extensions/README.md`](extensions/README.md) for the extension layout and how
+to add a new one.
 
 ---
 

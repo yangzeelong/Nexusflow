@@ -103,10 +103,14 @@ public:
         m_powerOfTwo = (m_slotCount & (m_slotCount - 1)) == 0;
         m_slotMask   = m_slotCount - 1;
         m_slots.reset(new Slot[m_slotCount]);
-        // Each slot starts free for the write generation equal to its index, which
-        // is what the overwrite-oldest claim protocol compares against.
+        // Slots start free. Zero is the free sentinel: a published item is always
+        // tagged with a non-zero generation (tail + 1), so a freed slot can
+        // never look live to a producer that still holds an old head. (The old
+        // scheme tagged a consumed slot with head + capacity, which is exactly
+        // the live tag head + 1 at capacity 1, so the producer could evict the
+        // already-consumed slot a second time and wedge the queue.)
         for (std::size_t index = 0; index < m_slotCount; ++index) {
-            m_slots[index].seq.store(index, std::memory_order_relaxed);
+            m_slots[index].seq.store(0, std::memory_order_relaxed);
             m_slots[index].claim.store(kClaimNone, std::memory_order_relaxed);
         }
     }
@@ -897,8 +901,9 @@ private:
     struct Slot {
         typename std::aligned_storage<sizeof(T), alignof(T)>::type storage;
         /// Write generation of the item in this slot: an item written at ring
-        /// position p carries seq = p + 1, and a slot is free for position p when
-        /// seq == p. Only touched in overwrite-oldest mode.
+        /// position p carries seq = p + 1, and a free slot carries the sentinel
+        /// 0 (never equal to a live tag, so a stale head can never make a freed
+        /// slot look live). Only touched in overwrite-oldest mode.
         std::atomic<std::uint64_t> seq;
         /// See ClaimState. A plain byte would race; the compare-exchange in
         /// PutEvictOldest()/PopIfAvailableOverwrite() owns the slot.
@@ -953,10 +958,10 @@ private:
         // arithmetic, so they are rewound with them.
         m_cachedHead = 0;
         m_cachedTail = 0;
-        // Rewind the per-slot tags so the next run's writer starts from a clean
-        // generation. Only safe here because no thread is using the queue.
+        // Every slot is free again. Zero is the free sentinel (see the
+        // constructor); re-published items are tagged from tail + 1 == 1.
         for (std::size_t index = 0; index < m_slotCount; ++index) {
-            m_slots[index].seq.store(index, std::memory_order_relaxed);
+            m_slots[index].seq.store(0, std::memory_order_relaxed);
             m_slots[index].claim.store(kClaimNone, std::memory_order_relaxed);
         }
     }
@@ -1075,8 +1080,15 @@ private:
             if (evicted != nullptr) {
                 *evicted = true;
             }
-            // Publish the drop before reusing the slot for the new item.
-            m_head.store(head + 1, m_localMode ? std::memory_order_relaxed : std::memory_order_seq_cst);
+            // Advance the head by one. fetch_add, not store(head + 1): the value
+            // validated above is the true head only while the claim is held, and
+            // by the time a plain store lands the consumer may already have
+            // popped the next item and published head + 1. Storing the stale
+            // value would rewind head, break the tail - head <= capacity
+            // invariant, and leave both sides failing the generation check
+            // forever. The check guarantees this slot held position `head`, so
+            // exactly one increment belongs to this eviction.
+            m_head.fetch_add(1, m_localMode ? std::memory_order_relaxed : std::memory_order_seq_cst);
             new (ElementAt(index)) T(std::move(item));
             slot.seq.store(tail + 1, std::memory_order_release);
             slot.claim.store(kClaimNone, std::memory_order_release);
@@ -1149,10 +1161,19 @@ private:
             T* slotElement = ElementAt(index);
             itemRef = std::move(*slotElement);
             slotElement->~T();
-            // Free the slot for write generation head + capacity, then publish.
-            slot.seq.store(head + m_slotCount, std::memory_order_release);
+            // Mark the slot free (sentinel 0, never equal to a live tag) before
+            // releasing the claim. Marking it with head + capacity instead made
+            // the free tag identical to the live tag of the item just consumed
+            // when capacity is 1, so a producer holding a stale head evicted the
+            // already-consumed slot a second time.
+            slot.seq.store(0, std::memory_order_release);
             slot.claim.store(kClaimNone, std::memory_order_release);
-            m_head.store(head + 1, m_localMode ? std::memory_order_relaxed : std::memory_order_seq_cst);
+            // Increment, never store head + 1: between releasing the claim and
+            // this store the producer can evict the next item and advance head;
+            // a stale store would rewind that advance and wedge the queue. The
+            // generation check above proved this slot held the true head, so
+            // one increment is exactly this pop.
+            m_head.fetch_add(1, m_localMode ? std::memory_order_relaxed : std::memory_order_seq_cst);
             return true;
         }
         return false;

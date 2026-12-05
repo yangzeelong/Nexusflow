@@ -1,10 +1,13 @@
 name: CI
 
-# Runs on every pull request, and on demand from the Actions tab.
-# Pushes to branches (i.e. every commit) deliberately do NOT trigger it:
-# use "Run workflow" when you want a build for a branch tip.
+# Runs on every pull request, every release tag push (v*), and on demand from
+# the Actions tab. Pushes to branches (i.e. every commit) deliberately do NOT
+# trigger it: use "Run workflow" when you want a build for a branch tip.
 on:
   pull_request:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -93,13 +96,43 @@ jobs:
         run: cmake --build build --parallel 16
 
       - name: Test
-        # No OUTPUT_DIRECTORY is set anywhere in this tree, so Makefiles put the
-        # binaries next to their sources: build/tests/nexusflow_tests (there is
-        # no build/bin/). stdbuf keeps gtest's progress lines unbuffered, so a
-        # hanging test shows up as the last line of the log instead of blaming
-        # whatever happened to fill the pipe buffer.
-        timeout-minutes: 5
-        run: stdbuf -oL -eL ./build/tests/nexusflow_tests
+        # TEMPORARY DIAGNOSTIC (remove before merge): repeat the suite and dump
+        # every thread's stack if it stops making progress, to find the rare hang
+        # in QueueFullPolicyTest.DropOldestKeepsNewestAndChargesTheEdge.
+        timeout-minutes: 30
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gdb
+          deadline=$((SECONDS + 720))
+          iteration=0
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            iteration=$((iteration + 1))
+            stdbuf -oL -eL ./build/tests/nexusflow_tests > /tmp/nexusflow-tests.log 2>&1 &
+            pid=$!
+            waited=0
+            while kill -0 "$pid" 2>/dev/null; do
+              sleep 1
+              waited=$((waited + 1))
+              if [ "$waited" -ge 60 ]; then
+                echo "::error::HANG in iteration $iteration after ${waited}s"
+                tail -n 5 /tmp/nexusflow-tests.log
+                sudo gdb -p "$pid" -batch \
+                  -ex 'set pagination off' \
+                  -ex 'thread apply all bt full' \
+                  -ex 'thread apply all info line *$pc' \
+                  || true
+                kill -9 "$pid" || true
+                exit 1
+              fi
+            done
+            if ! wait "$pid"; then
+              echo "::error::iteration $iteration failed"
+              tail -n 40 /tmp/nexusflow-tests.log
+              exit 1
+            fi
+            echo "iteration $iteration ok after ${waited}s"
+          done
+          echo "no hang in $iteration iterations"
 
       - name: Benchmark CLI validation
         # ctest covers the argument-validation cases that are not gtest suites,
